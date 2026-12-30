@@ -1,1 +1,304 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEIRENT RUSSIA — Форумы</title>
+<meta name="description" content="HEIRENT RUSSIA — форум сервера №1 ICE.">
+<meta name="theme-color" content="#202329">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#292e36;color:#f0f1f3;font-family:Arial,sans-serif}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:4px;background:#e00008;color:white;padding:12px 17px;font-weight:bold}
+button:active{opacity:.8}
+.topbar{height:65px;background:#202329;display:flex;align-items:center;padding:0 18px;gap:23px;position:sticky;top:0;z-index:5}
+.topbar button{background:transparent;color:#eee;font-size:24px;padding:5px}
+.brand{font-size:20px;font-weight:bold;flex:1}
+.brand span{color:#ed171e}
+.wrap{max-width:1050px;margin:22px auto;padding:0 14px}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:24px}
+.heading h1{font-size:27px;font-weight:400;margin:0}
+.heading button{font-size:15px;white-space:nowrap}
+.server{background:#252a32;padding:13px 16px;margin-bottom:20px;border-left:4px solid #e00008;color:#ddd}
+.group-title{padding:22px 5px;font-size:23px;font-weight:bold;display:flex;justify-content:space-between}
+.forum{background:#363c44;border-bottom:1px solid #515761;padding:22px 17px;display:flex;gap:20px;align-items:flex-start;min-height:125px}
+.forum-icon{width:55px;flex-shrink:0;color:#e00008;font-size:42px;line-height:1}
+.forum-icon.muted{color:#626b76}
+.forum-info{flex:1;min-width:0}
+.forum-name{font-size:20px;font-weight:bold;color:#f2f3f4;cursor:pointer}
+.forum-name:hover{color:#ff666a}
+.forum-meta{color:#aeb5bf;font-size:17px;margin-top:14px}
+.last{font-size:16px;margin-top:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;background:#e00008;color:white;padding:3px 8px;border-radius:5px;font-size:14px;margin-right:5px}
+.empty{color:#aeb5bf;font-size:14px;margin-top:14px}
+.panel{background:#363c44;padding:20px;margin:15px 0}
+.panel h2{margin-top:0}
+input,textarea,select{width:100%;padding:13px;background:#292e36;border:1px solid #59616b;color:white;border-radius:4px;margin:8px 0 16px}
+textarea{min-height:130px}
+label{font-size:14px;color:#c8cdd3}
+.topic{padding:17px;border-bottom:1px solid #535a64}
+.topic a{color:white;font-size:18px;text-decoration:none}
+.topic small{display:block;color:#abb2bc;margin-top:8px}
+.hidden{display:none!important}
+.back{background:#555d68;margin-bottom:15px}
+.menu{position:fixed;inset:0;background:#0009;z-index:10}
+.drawer{width:280px;max-width:85%;height:100%;background:#252a32;padding:22px}
+.drawer button{display:block;width:100%;margin:12px 0;text-align:left;background:#363c44}
+.drawer .close{background:#e00008}
+.footer{text-align:center;padding:30px;color:#929aa5}
+@media(max-width:600px){
+ .wrap{margin:16px auto;padding:0 0}
+ .heading{padding:0 14px;align-items:center}
+ .heading h1{font-size:23px}
+ .heading button{padding:11px;font-size:13px}
+ .server{margin:0 12px 12px}
+ .group-title{font-size:21px;padding:23px 20px}
+ .forum{padding:22px 17px;gap:17px;min-height:125px}
+ .forum-icon{width:43px;font-size:37px}
+ .forum-name{font-size:19px}
+ .forum-meta{font-size:16px}
+ .last{font-size:15px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+ <button onclick="menu(true)">☰</button>
+ <div class="brand">HEIRENT <span>RUSSIA</span></div>
+ <button onclick="searchToggle()">⌕</button>
+ <button onclick="menu(true)">⋮</button>
+</header>
+
+<div id="drawer" class="menu hidden" onclick="menu(false)">
+ <div class="drawer" onclick="event.stopPropagation()">
+  <button class="close" onclick="menu(false)">Закрыть ✕</button>
+  <button onclick="home()">Главная</button>
+  <button onclick="openCategory('news')">Новости и информация</button>
+  <button onclick="openCategory('tech')">Технический раздел</button>
+  <button onclick="openCategory('ideas')">Предложения по улучшению</button>
+  <button onclick="openCategory('ice')">Сервер №1 ICE</button>
+ </div>
+</div>
+
+<main class="wrap">
+ <div id="homePage">
+  <div class="heading">
+   <h1>Список форумов</h1>
+   <button onclick="createPage()">✎ СОЗДАТЬ ТЕМУ</button>
+  </div>
+
+  <div class="server">HEIRENT RUSSIA · Сервер №1 — ICE</div>
+
+  <div class="group-title">Основной раздел <span>⌃</span></div>
+
+  <div class="forum">
+   <div class="forum-icon">▤</div>
+   <div class="forum-info">
+    <div class="forum-name" onclick="openCategory('news')">Новости и информация</div>
+    <div class="forum-meta" id="meta-news">Темы 0　Сообщения 0</div>
+    <div class="empty">Пока нет тем</div>
+   </div>
+  </div>
+
+  <div class="forum">
+   <div class="forum-icon muted">▤</div>
+   <div class="forum-info">
+    <div class="forum-name" onclick="openCategory('tech')">Технический раздел</div>
+    <div class="forum-meta" id="meta-tech">Темы 0　Сообщения 0</div>
+    <div class="empty">Пока нет тем</div>
+   </div>
+  </div>
+
+  <div class="forum">
+   <div class="forum-icon">▤</div>
+   <div class="forum-info">
+    <div class="forum-name" onclick="openCategory('ideas')">Предложения по улучшению</div>
+    <div class="forum-meta" id="meta-ideas">Темы 0　Сообщения 0</div>
+    <div class="empty">Пока нет тем</div>
+   </div>
+  </div>
+
+  <div class="group-title">Сервер №1 — ICE <span>⌃</span></div>
+
+  <div class="forum">
+   <div class="forum-icon">▤</div>
+   <div class="forum-info">
+    <div class="forum-name" onclick="openCategory('ice')">Игровой раздел ICE</div>
+    <div class="forum-meta" id="meta-ice">Темы 0　Сообщения 0</div>
+    <div class="empty">Пока нет тем</div>
+   </div>
+  </div>
+
+  <div class="forum">
+   <div class="forum-icon muted">▤</div>
+   <div class="forum-info">
+    <div class="forum-name" onclick="openCategory('complaints')">Жалобы и заявления</div>
+    <div class="forum-meta" id="meta-complaints">Темы 0　Сообщения 0</div>
+    <div class="empty">Пока нет тем</div>
+   </div>
+  </div>
+
+  <div class="forum">
+   <div class="forum-icon muted">▤</div>
+   <div class="forum-info">
+    <div class="forum-name" onclick="openCategory('organisations')">Организации</div>
+    <div class="forum-meta" id="meta-organisations">Темы 0　Сообщения 0</div>
+    <div class="empty">Пока нет тем</div>
+   </div>
+  </div>
+ </div>
+
+ <div id="categoryPage" class="hidden">
+  <div class="panel">
+   <button class="back" onclick="home()">← Назад к форумам</button>
+   <h2 id="categoryTitle"></h2>
+   <div id="categoryTopics"></div>
+   <button onclick="createPage()">✎ Создать тему</button>
+  </div>
+ </div>
+
+ <div id="createPage" class="hidden">
+  <div class="panel">
+   <button class="back" onclick="home()">← Назад</button>
+   <h2>Создать новую тему</h2>
+   <label>Раздел</label>
+   <select id="newCategory">
+    <option value="news">Новости и информация</option>
+    <option value="tech">Технический раздел</option>
+    <option value="ideas">Предложения по улучшению</option>
+    <option value="ice">Игровой раздел ICE</option>
+    <option value="complaints">Жалобы и заявления</option>
+    <option value="organisations">Организации</option>
+   </select>
+   <label>Название темы</label>
+   <input id="newTitle" placeholder="Введите название темы">
+   <label>Сообщение</label>
+   <textarea id="newText" placeholder="Введите текст сообщения"></textarea>
+   <button onclick="publish()">Опубликовать тему</button>
+  </div>
+ </div>
+
+ <div id="threadPage" class="hidden">
+  <div class="panel">
+   <button class="back" onclick="home()">← К форумам</button>
+   <h2 id="threadTitle"></h2>
+   <div id="threadBody"></div>
+   <h3>Ответить</h3>
+   <textarea id="replyText" placeholder="Ваш ответ"></textarea>
+   <button onclick="reply()">Отправить</button>
+  </div>
+ </div>
+
+ <div id="searchPage" class="hidden">
+  <div class="panel">
+   <button class="back" onclick="home()">← Назад</button>
+   <h2>Поиск по форуму</h2>
+   <input id="searchInput" placeholder="Название темы..." oninput="searchTopics()">
+   <div id="searchResults"></div>
+  </div>
+ </div>
+</main>
+
+<footer class="footer">HEIRENT RUSSIA · Сервер №1 ICE</footer>
+
+<script>
+const names={
+ news:"Новости и информация",
+ tech:"Технический раздел",
+ ideas:"Предложения по улучшению",
+ ice:"Игровой раздел ICE",
+ complaints:"Жалобы и заявления",
+ organisations:"Организации"
+};
+let topics=JSON.parse(localStorage.getItem("hr_topics_v2")||"[]");
+let activeCategory="news";
+let activeTopic=-1;
+
+function save(){localStorage.setItem("hr_topics_v2",JSON.stringify(topics))}
+function hideAll(){
+ ["homePage","categoryPage","createPage","threadPage","searchPage"]
+ .forEach(id=>document.getElementById(id).classList.add("hidden"));
+}
+function home(){
+ hideAll();
+ document.getElementById("homePage").classList.remove("hidden");
+ updateCounts();
+}
+function menu(open){
+ document.getElementById("drawer").classList.toggle("hidden",!open);
+}
+function searchToggle(){
+ hideAll();
+ document.getElementById("searchPage").classList.remove("hidden");
+}
+function createPage(){
+ hideAll();
+ document.getElementById("createPage").classList.remove("hidden");
+}
+function updateCounts(){
+ Object.keys(names).forEach(key=>{
+  let list=topics.filter(t=>t.category===key);
+  let messages=list.reduce((n,t)=>n+1+t.replies.length,0);
+  document.getElementById("meta-"+key).textContent=
+  "Темы "+list.length+"　Сообщения "+messages;
+ });
+}
+function openCategory(key){
+ activeCategory=key;
+ menu(false);
+ hideAll();
+ document.getElementById("categoryPage").classList.remove("hidden");
+ document.getElementById("categoryTitle").textContent=names[key];
+ let list=topics.map((t,i)=>({...t,index:i})).filter(t=>t.category===key);
+ document.getElementById("categoryTopics").innerHTML=list.length?
+ list.map(t=>`<div class="topic">
+ <a href="#" onclick="openTopic(${t.index});return false">${safe(t.title)}</a>
+ <small>${safe(t.author)} · Ответов: ${t.replies.length}</small>
+ </div>`).join(""):"<p class='empty'>В этом разделе пока нет тем.</p>";
+}
+function publish(){
+ let category=document.getElementById("newCategory").value;
+ let title=document.getElementById("newTitle").value.trim();
+ let text=document.getElementById("newText").value.trim();
+ if(!title||!text){alert("Заполни название и текст темы");return}
+ topics.push({category,title,text,author:"Гость",replies:[],date:new Date().toLocaleDateString()});
+ save();
+ document.getElementById("newTitle").value="";
+ document.getElementById("newText").value="";
+ openCategory(category);
+}
+function openTopic(index){
+ activeTopic=index;
+ let t=topics[index];
+ hideAll();
+ document.getElementById("threadPage").classList.remove("hidden");
+ document.getElementById("threadTitle").textContent=t.title;
+ document.getElementById("threadBody").innerHTML=
+ `<div class="topic"><p>${safe(t.text)}</p><small>${safe(t.author)} · ${t.date}</small></div>`+
+ t.replies.map(r=>`<div class="topic"><p>${safe(r.text)}</p><small>${safe(r.author)}</small></div>`).join("");
+}
+function reply(){
+ let text=document.getElementById("replyText").value.trim();
+ if(!text)return;
+ topics[activeTopic].replies.push({text,author:"Гость"});
+ save();
+ document.getElementById("replyText").value="";
+ openTopic(activeTopic);
+}
+function searchTopics(){
+ let q=document.getElementById("searchInput").value.toLowerCase();
+ let found=topics.map((t,i)=>({...t,index:i})).filter(t=>t.title.toLowerCase().includes(q));
+ document.getElementById("searchResults").innerHTML=found.length?
+ found.map(t=>`<div class="topic"><a href="#" onclick="openTopic(${t.index});return false">${safe(t.title)}</a></div>`).join(""):"<p class='empty'>Ничего не найдено.</p>";
+}
+function safe(s){
+ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+home();
+</script>
+</body>
+</html>
+
