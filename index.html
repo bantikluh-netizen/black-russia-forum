@@ -1,1 +1,181 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLACK RUSSIA FORUM</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101014;color:#eee;font-family:Arial,sans-serif}
+header{background:#19191f;border-bottom:2px solid #b52b35;padding:22px;text-align:center}
+header h1{margin:0;color:#e3424d;font-size:27px}
+header p{color:#aaa;margin:7px}
+main{max-width:950px;margin:auto;padding:16px}
+.card{background:#1b1b22;border:1px solid #303039;border-radius:12px;padding:16px;margin:14px 0}
+button{background:#bd303b;color:white;border:0;border-radius:7px;padding:11px 15px;margin:4px;cursor:pointer}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;background:#111116;color:white;border:1px solid #444;border-radius:7px}
+textarea{min-height:90px}
+.small{color:#999;font-size:13px}
+.topic{border-bottom:1px solid #383840;padding:12px 0}
+.topic h3{margin:5px 0;color:#f0b3b7}
+.hidden{display:none}
+nav{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<header>
+<h1>BLACK RUSSIA FORUM</h1>
+<p>Игровое сообщество • Форум игроков</p>
+<nav>
+<button onclick="show('home')">Главная</button>
+<button onclick="show('profile')">Профиль</button>
+<button onclick="show('admin')">Управление</button>
+</nav>
+</header>
+<main>
+<section id="home">
+<div class="card">
+<h2>Форум</h2>
+<p class="small">Обсуждения, новости и общение игроков.</p>
+<div id="topics"></div>
+</div>
+<div class="card">
+<h3>Войти или зарегистрироваться</h3>
+<input id="username" placeholder="Ваш игровой ник">
+<input id="email" placeholder="Ваш email">
+<button onclick="login()">Войти / Регистрация</button>
+<p id="loginStatus" class="small"></p>
+</div>
+<div class="card">
+<h3>Создать тему</h3>
+<input id="topicTitle" placeholder="Название темы">
+<textarea id="topicText" placeholder="Текст темы"></textarea>
+<button onclick="addTopic()">Опубликовать тему</button>
+<p class="small">Создавать темы могут владелец и пользователи с выданным правом.</p>
+</div>
+</section>
+
+<section id="profile" class="hidden">
+<div class="card">
+<h2>Мой профиль</h2>
+<div id="profileInfo">Войди в аккаунт.</div>
+<input id="avatar" placeholder="Ссылка на аватарку">
+<textarea id="description" placeholder="О себе"></textarea>
+<button onclick="saveProfile()">Сохранить профиль</button>
+<h3>Заявка на смену ника</h3>
+<input id="newNick" placeholder="Новый ник">
+<button onclick="requestNick()">Отправить заявку</button>
+</div>
+</section>
+
+<section id="admin" class="hidden">
+<div class="card">
+<h2>Панель управления</h2>
+<p class="small">Владелец задаёт права пользователей.</p>
+<input id="ownerEmail" placeholder="Email владельца">
+<button onclick="setOwner()">Установить владельца на этом устройстве</button>
+<input id="grantEmail" placeholder="Email игрока">
+<select id="grantRole">
+<option value="author">Автор тем</option>
+<option value="moderator">Модератор</option>
+<option value="user">Обычный игрок</option>
+</select>
+<button onclick="grant()">Выдать права</button>
+<div id="requests"></div>
+<div id="users"></div>
+</div>
+</section>
+</main>
+<script>
+const get=(k,d)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(d));
+const put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let user=get('br_user',null);
+let topics=get('br_topics',[]);
+let roles=get('br_roles',{});
+let requests=get('br_requests',[]);
+let owner=get('br_owner','');
+
+function show(id){
+['home','profile','admin'].forEach(x=>document.getElementById(x).classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+render();
+}
+function login(){
+let name=username.value.trim(),mail=email.value.trim().toLowerCase();
+if(!name||!mail||!mail.includes('@'))return alert('Заполни ник и правильный email');
+user={name,email:mail,avatar:'',description:''};
+put('br_user',user);
+if(mail===owner)roles[mail]='owner';
+else if(!roles[mail])roles[mail]='user';
+put('br_roles',roles);
+render();alert('Профиль открыт');
+}
+function role(){return user?(user.email===owner?'owner':roles[user.email]||'user'):'guest'}
+function addTopic(){
+if(!user)return alert('Сначала войди');
+if(!['owner','author'].includes(role()))return alert('У тебя пока нет права создавать темы');
+let title=topicTitle.value.trim(),body=topicText.value.trim();
+if(!title||!body)return alert('Заполни название и текст');
+topics.unshift({title,body,author:user.name,date:new Date().toLocaleString(),comments:[]});
+put('br_topics',topics);topicTitle.value='';topicText.value='';render();
+}
+function comment(i){
+if(!user)return alert('Сначала войди');
+let v=prompt('Твой комментарий');
+if(v&&v.trim()){topics[i].comments.push({name:user.name,text:v.trim()});put('br_topics',topics);render()}
+}
+function saveProfile(){
+if(!user)return alert('Сначала войди');
+user.avatar=avatar.value;user.description=description.value;put('br_user',user);render();alert('Профиль сохранён');
+}
+function requestNick(){
+if(!user)return alert('Сначала войди');
+let n=newNick.value.trim();if(!n)return;
+requests.push({email:user.email,old:user.name,new:n,status:'pending'});
+put('br_requests',requests);newNick.value='';alert('Заявка отправлена');
+}
+function setOwner(){
+let e=ownerEmail.value.trim().toLowerCase();
+if(!e.includes('@'))return alert('Укажи email');
+owner=e;put('br_owner',owner);roles[e]='owner';put('br_roles',roles);
+alert('Владелец задан на этом устройстве');render();
+}
+function grant(){
+if(role()!=='owner')return alert('Только владелец может выдавать права');
+let e=grantEmail.value.trim().toLowerCase();
+if(!e.includes('@'))return alert('Укажи email игрока');
+roles[e]=grantRole.value;put('br_roles',roles);render();alert('Права изменены');
+}
+function approve(i,yes){
+if(role()!=='owner')return;
+let r=requests[i];
+if(yes){
+let all=get('br_profiles',{});
+all[r.email]={...(all[r.email]||{}),name:r.new};put('br_profiles',all);
+if(user&&user.email===r.email){user.name=r.new;put('br_user',user)}
+}
+requests[i].status=yes?'approved':'rejected';put('br_requests',requests);render();
+}
+function render(){
+topics=get('br_topics',[]);
+document.getElementById('topics').innerHTML=topics.length?topics.map((t,i)=>`
+<div class="topic"><h3>${esc(t.title)}</h3><p>${esc(t.body)}</p>
+<div class="small">Автор: ${esc(t.author)} • ${esc(t.date)}</div>
+<p>Ответов: ${t.comments.length}</p>
+${t.comments.map(c=>`<p class="small"><b>${esc(c.name)}:</b> ${esc(c.text)}</p>`).join('')}
+<button onclick="comment(${i})">Ответить</button>
+${role()==='owner'?`<button onclick="del(${i})">Удалить</button>`:''}
+</div>`).join(''):'<p class="small">Пока нет тем. Первую тему может создать владелец.</p>';
+document.getElementById('profileInfo').innerHTML=user?`<h3>${esc(user.name)}</h3><p>${esc(user.email)}</p><p>Роль: ${esc(role())}</p>`:'Войди в аккаунт.';
+document.getElementById('requests').innerHTML=role()==='owner'?'<h3>Заявки на смену ника</h3>'+requests.map((r,i)=>r.status==='pending'?`<p>${esc(r.old)} → ${esc(r.new)} (${esc(r.email)}) <button onclick="approve(${i},true)">Одобрить</button><button onclick="approve(${i},false)">Отклонить</button></p>`:'').join(''):'';
+document.getElementById('users').innerHTML=role()==='owner'?'<h3>Назначенные роли</h3>'+Object.entries(roles).map(([e,r])=>`<p>${esc(e)} — ${esc(r)}</p>`).join(''):'';
+if(user){avatar.value=user.avatar||'';description.value=user.description||''}
+}
+function del(i){if(role()!=='owner')return;topics.splice(i,1);put('br_topics',topics);render()}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+render();
+</script>
+</body>
+</html>
+
