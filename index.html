@@ -1,1 +1,413 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEIRENT RUSSIA — Форум</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#17191e;--panel:#22252c;--panel2:#2b2f38;--red:#d64242;--text:#f1f1f1;--muted:#a6a9b0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}
+header{background:#202329;border-bottom:2px solid var(--red);padding:22px 12px;text-align:center}
+header h1{margin:0;font-size:25px;letter-spacing:2px}
+header p{color:var(--muted);margin:8px 0 0}
+main{max-width:1000px;margin:auto;padding:14px}
+.panel,.topic,.category{background:var(--panel);border:1px solid #383c45;border-radius:9px;padding:15px;margin-bottom:12px}
+input,textarea,select,button{width:100%;padding:12px;margin:5px 0;border-radius:6px;border:1px solid #454a55;background:var(--panel2);color:white;font-size:15px}
+textarea{min-height:100px}
+button{background:var(--red);border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#414652}
+button.danger{background:#8e3030}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
+.category{cursor:pointer}
+.category:hover{border-color:var(--red)}
+.muted{color:var(--muted);font-size:13px}
+.hidden{display:none!important}
+h2{font-size:19px}
+h3{margin:5px 0 10px}
+.topic{overflow-wrap:anywhere}
+.avatar{width:65px;height:65px;border-radius:50%;object-fit:cover;background:#393e49;border:2px solid #555}
+.userline{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+#status{padding:10px;color:#ffd27a}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+<h1>HEIRENT RUSSIA</h1>
+<p>Игровой форум • Сервер №1 ICE</p>
+</header>
+
+<main>
+<div id="status">Подключение...</div>
+
+<section class="panel" id="auth">
+<h2>Вход и регистрация</h2>
+<input id="email" type="email" placeholder="Электронная почта">
+<input id="password" type="password" placeholder="Пароль">
+<input id="regName" placeholder="Игровой ник для регистрации">
+<div class="row">
+<button onclick="register()">Регистрация</button>
+<button class="secondary" onclick="login()">Войти</button>
+</div>
+</section>
+
+<section class="panel hidden" id="account">
+<div class="row">
+<div class="userline">
+<img id="myAvatar" class="avatar" alt="Аватар">
+<div>
+<h3 id="myName"></h3>
+<div id="myTitle" class="muted"></div>
+<div id="myDescription" class="muted"></div>
+</div>
+</div>
+<button class="secondary" onclick="logout()">Выйти</button>
+</div>
+<h2>Мой профиль</h2>
+<label>Ник</label>
+<input id="profileName" placeholder="Ник">
+<label>Ссылка на аватарку</label>
+<input id="avatarUrl" placeholder="https://...">
+<button onclick="saveProfile()">Сохранить профиль</button>
+</section>
+
+<section class="panel">
+<h2>Разделы форума</h2>
+<div id="categories"></div>
+</section>
+
+<section class="panel hidden" id="newTopic">
+<h2>Создать публикацию</h2>
+<select id="topicCategory"></select>
+<input id="topicTitle" placeholder="Заголовок темы">
+<textarea id="topicContent" placeholder="Текст публикации"></textarea>
+<button onclick="createTopic()">Опубликовать</button>
+</section>
+
+<section class="panel">
+<h2 id="listTitle">Последние публикации</h2>
+<div id="topics">Загрузка...</div>
+</section>
+
+<section class="panel hidden" id="admin">
+<h2>Панель владельца</h2>
+<p class="muted">Управление игроками форума</p>
+<input id="playerSearch" placeholder="Поиск игрока по нику" oninput="renderPlayers()">
+<div id="players">Загрузка игроков...</div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL="https://uoxfjheiijnosidyppfq.supabase.co";
+const SUPABASE_KEY="sb_publishable_2ZjOoV3ku6XrdWxKUtYZIQ_y5wgnR1J";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const sections=[
+["Новости и информация","news"],
+["Технический раздел","tech"],
+["Предложения","ideas"],
+["Информация для игроков","info"],
+["Жалобы на игроков","complaints"],
+["Обжалование наказания","appeals"],
+["Жалобы на администрацию","admin_complaints"],
+["Организации","organisations"],
+["Заявления во фракции","applications"],
+["RP-раздел","rp"]
+];
+
+let user=null,profile=null,allPlayers=[];
+
+const $=id=>document.getElementById(id);
+
+function say(message){$("status").textContent=message}
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function validColor(value){
+ return /^#[0-9a-fA-F]{6}$/.test(value||"")?value:"#ffffff";
+}
+
+function drawCategories(){
+ $("categories").innerHTML=sections.map(([name,key])=>
+ `<div class="category" onclick="loadTopics('${key}')">${esc(name)}</div>`
+ ).join("");
+
+ $("topicCategory").innerHTML=sections.map(([name,key])=>
+ `<option value="${key}">${esc(name)}</option>`
+ ).join("");
+}
+drawCategories();
+
+function defaultAvatar(){
+ return "data:image/svg+xml,"+encodeURIComponent(
+ '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100%" height="100%" fill="#393e49"/><circle cx="50" cy="37" r="19" fill="#a6a9b0"/><path d="M14 100 Q15 65 50 65 Q85 65 86 100" fill="#a6a9b0"/></svg>'
+ );
+}
+
+async function register(){
+ const email=$("email").value.trim();
+ const password=$("password").value;
+ const username=$("regName").value.trim();
+
+ if(!email||!password||!username)return say("Заполни все поля.");
+ if(password.length<6)return say("Пароль должен быть не короче 6 символов.");
+
+ const {error}=await db.auth.signUp({
+  email,password,
+  options:{
+   data:{username},
+   emailRedirectTo:location.origin+"/"
+  }
+ });
+
+ if(error)return say("Ошибка регистрации: "+error.message);
+ say("Регистрация отправлена. Проверь почту и подтверди адрес.");
+}
+
+async function login(){
+ const {error}=await db.auth.signInWithPassword({
+  email:$("email").value.trim(),
+  password:$("password").value
+ });
+ if(error)return say("Ошибка входа: "+error.message);
+ await refresh();
+}
+
+async function logout(){
+ await db.auth.signOut();
+ user=null;
+ profile=null;
+ await refresh();
+}
+
+async function refresh(){
+ const {data}=await db.auth.getSession();
+ user=data.session?.user||null;
+
+ $("auth").classList.toggle("hidden",!!user);
+ $("account").classList.toggle("hidden",!user);
+ $("newTopic").classList.toggle("hidden",!user);
+ $("admin").classList.add("hidden");
+
+ if(!user){
+  say("Войди или зарегистрируйся.");
+  return;
+ }
+
+ const {data:p,error}=await db.from("profiles")
+  .select("id,username,role,color,title,description,avatar_url")
+  .eq("id",user.id).maybeSingle();
+
+ if(error){
+  say("Ошибка профиля: "+error.message);
+  return;
+ }
+
+ profile=p;
+
+ if(!profile){
+  say("Профиль не найден. Проверь настройки регистрации Supabase.");
+  return;
+ }
+
+ $("myName").textContent=profile.username||"Игрок";
+ $("myName").style.color=validColor(profile.color);
+ $("myTitle").textContent=profile.title||"Игрок";
+ $("myDescription").textContent=profile.description||"";
+ $("myAvatar").src=profile.avatar_url||defaultAvatar();
+ $("profileName").value=profile.username||"";
+ $("avatarUrl").value=profile.avatar_url||"";
+
+ if(profile.role==="owner"){
+  $("admin").classList.remove("hidden");
+  await loadPlayers();
+ }
+
+ say("Ты вошёл на форум.");
+}
+
+async function saveProfile(){
+ if(!user)return;
+ const username=$("profileName").value.trim();
+ const avatar_url=$("avatarUrl").value.trim();
+
+ if(!username)return say("Введи ник.");
+
+ if(avatar_url && !/^https:\/\/\S+$/i.test(avatar_url)){
+  return say("Ссылка на аватар должна начинаться с https://");
+ }
+
+ const {error}=await db.from("profiles")
+  .update({username,avatar_url:avatar_url||null})
+  .eq("id",user.id);
+
+ if(error)return say("Ошибка сохранения: "+error.message);
+
+ say("Профиль сохранён.");
+ await refresh();
+}
+
+async function createTopic(){
+ if(!user)return say("Сначала войди.");
+
+ const title=$("topicTitle").value.trim();
+ const content=$("topicContent").value.trim();
+ const category=$("topicCategory").value;
+
+ if(!title||!content)return say("Заполни заголовок и текст.");
+
+ const {error}=await db.from("topics").insert({
+  user_id:user.id,
+  title,
+  content,
+  category
+ });
+
+ if(error)return say("Ошибка публикации: "+error.message);
+
+ $("topicTitle").value="";
+ $("topicContent").value="";
+ say("Публикация создана.");
+ await loadTopics(category);
+}
+
+async function loadTopics(category=null){
+ let query=db.from("topics").select("*")
+  .order("created_at",{ascending:false}).limit(50);
+
+ if(category)query=query.eq("category",category);
+
+ const {data,error}=await query;
+
+ if(error){
+  $("topics").textContent="Ошибка загрузки: "+error.message;
+  return;
+ }
+
+ $("listTitle").textContent=category?
+  (sections.find(x=>x[1]===category)?.[0]||"Публикации"):
+  "Последние публикации";
+
+ const ids=[...new Set((data||[]).map(t=>t.user_id).filter(Boolean))];
+ let profilesById={};
+
+ if(ids.length){
+  const {data:people}=await db.from("profiles")
+   .select("id,username,color,title,avatar_url").in("id",ids);
+
+  (people||[]).forEach(p=>profilesById[p.id]=p);
+ }
+
+ $("topics").innerHTML=(data||[]).map(t=>{
+  const p=profilesById[t.user_id]||{};
+  return `
+   <article class="topic">
+    <div class="userline">
+     <img class="avatar" src="${esc(p.avatar_url||defaultAvatar())}" alt="">
+     <div>
+      <b style="color:${validColor(p.color)}">${esc(p.username||"Игрок")}</b>
+      <div class="muted">${esc(p.title||"")}</div>
+     </div>
+    </div>
+    <h3>${esc(t.title)}</h3>
+    <p>${esc(t.content)}</p>
+    <div class="muted">${esc(t.category)} • ${esc(t.created_at||"")}</div>
+   </article>`;
+ }).join("")||"Публикаций пока нет.";
+}
+
+async function loadPlayers(){
+ if(profile?.role!=="owner")return;
+
+ const {data,error}=await db.from("profiles")
+  .select("id,username,role,color,title,description,avatar_url")
+  .order("username");
+
+ if(error){
+  $("players").textContent="Ошибка загрузки игроков: "+error.message;
+  return;
+ }
+
+ allPlayers=data||[];
+ renderPlayers();
+}
+
+function renderPlayers(){
+ const term=$("playerSearch").value.toLowerCase();
+
+ const list=allPlayers.filter(p=>
+  (p.username||"").toLowerCase().includes(term)
+ );
+
+ $("players").innerHTML=list.map(p=>`
+  <div class="topic">
+   <div class="userline">
+    <img class="avatar" src="${esc(p.avatar_url||defaultAvatar())}" alt="">
+    <div>
+     <b style="color:${validColor(p.color)}">${esc(p.username)}</b>
+     <div class="muted">${esc(p.role||"player")}</div>
+    </div>
+   </div>
+
+   <label>Цвет ника</label>
+   <input id="color-${p.id}" type="color" value="${validColor(p.color)}">
+
+   <label>Должность</label>
+   <input id="title-${p.id}" value="${esc(p.title||"")}" placeholder="Например: Модератор">
+
+   <label>Описание</label>
+   <textarea id="desc-${p.id}" placeholder="Описание игрока">${esc(p.description||"")}</textarea>
+
+   <label>Роль</label>
+   <select id="role-${p.id}">
+    <option value="player" ${p.role==="player"?"selected":""}>Игрок</option>
+    <option value="moderator" ${p.role==="moderator"?"selected":""}>Модератор</option>
+    <option value="admin" ${p.role==="admin"?"selected":""}>Администратор</option>
+    <option value="owner" ${p.role==="owner"?"selected":""}>Владелец</option>
+   </select>
+
+   <button onclick="updatePlayer('${p.id}')">Сохранить изменения</button>
+  </div>
+ `).join("")||"Игроки не найдены.";
+}
+
+async function updatePlayer(id){
+ if(profile?.role!=="owner")return say("Нет доступа.");
+
+ const role=$("role-"+id).value;
+ const color=$("color-"+id).value;
+ const title=$("title-"+id).value.trim();
+ const description=$("desc-"+id).value.trim();
+
+ const {error}=await db.rpc("owner_update_profile",{
+  target_user_id:id,
+  new_role:role,
+  new_color:color,
+  new_title:title,
+  new_description:description
+ });
+
+ if(error)return say("Ошибка изменения игрока: "+error.message);
+
+ say("Изменения сохранены.");
+ await loadPlayers();
+}
+
+db.auth.onAuthStateChange(()=>{
+ setTimeout(refresh,0);
+});
+
+refresh();
+loadTopics();
+</script>
+</body>
+</html>
+
