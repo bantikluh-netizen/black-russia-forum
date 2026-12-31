@@ -1,1 +1,269 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEIRENT RUSSIA — Форум ICE</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#17191d;--panel:#22252b;--panel2:#292d34;--red:#c52e36;--text:#e8e9eb;--muted:#9da2aa;--border:#383c44}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
+header{background:#202329;border-bottom:3px solid var(--red);padding:18px 15px}
+.head{max-width:1050px;margin:auto}
+.logo{font-size:25px;font-weight:bold;letter-spacing:1px}
+.logo span{color:#e54b52}
+.subtitle{color:#aaa;margin-top:5px}
+nav{background:#292c32;padding:10px 15px;display:flex;gap:8px;flex-wrap:wrap}
+nav button{background:transparent;border:0;color:#eee;padding:9px;cursor:pointer}
+nav button:hover{background:#3a3e46}
+main{max-width:1050px;margin:20px auto;padding:0 12px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:5px;margin-bottom:13px;padding:15px}
+h2{font-size:18px;margin:0 0 14px}
+h3{font-size:15px;margin:0 0 8px}
+.muted{color:var(--muted)}
+button,.btn{background:var(--red);color:white;border:0;border-radius:4px;padding:10px 14px;cursor:pointer}
+button.secondary{background:#41464f}
+button.danger{background:#8f242a}
+input,textarea,select{width:100%;padding:11px;background:#17191d;border:1px solid #444a53;border-radius:4px;color:white;margin:6px 0 12px}
+textarea{min-height:120px;resize:vertical}
+label{color:#c6c8cc}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.category{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:13px;background:#292d34;border:1px solid #3b4048;margin:7px 0;border-radius:4px;cursor:pointer}
+.category:hover{border-color:var(--red)}
+.topic{padding:13px;background:#292d34;border:1px solid #3b4048;margin:8px 0;border-radius:4px;cursor:pointer}
+.topic:hover{border-color:#a93b42}
+.topic small{color:#aaa}
+.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#444}
+.profileline{display:flex;align-items:center;gap:10px}
+.hidden{display:none!important}
+.notice{padding:12px;background:#30343b;border-left:3px solid var(--red);margin:10px 0}
+footer{text-align:center;padding:25px;color:#777}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.logo{font-size:21px}main{margin-top:12px}}
+</style>
+</head>
+<body>
+<header>
+<div class="head">
+<div class="logo">HEIRENT <span>RUSSIA</span></div>
+<div class="subtitle">Официальный форум проекта · Сервер №1 ICE</div>
+</div>
+</header>
+<nav>
+<button onclick="home()">Главная</button>
+<button onclick="showProfile()">Мой профиль</button>
+<button onclick="showOwner()">Панель владельца</button>
+<button onclick="logout()">Выйти</button>
+</nav>
+<main>
+<section id="auth" class="card">
+<h2>Вход на форум</h2>
+<div class="grid">
+<div>
+<label>Электронная почта</label>
+<input id="email" type="email" placeholder="example@gmail.com">
+</div>
+<div>
+<label>Пароль</label>
+<input id="password" type="password" placeholder="Пароль">
+</div>
+</div>
+<button onclick="login()">Войти</button>
+<button class="secondary" onclick="register()">Регистрация</button>
+<div id="authmsg" class="notice">Войди или создай аккаунт, чтобы пользоваться форумом.</div>
+</section>
+
+<section id="app" class="hidden">
+<div class="card" id="welcome"></div>
+<div id="homeview">
+<div class="card">
+<h2>Форум · Сервер №1 ICE</h2>
+<div class="muted">Выберите раздел форума</div>
+<div id="categories"></div>
+</div>
+</div>
+<div id="sectionview" class="hidden">
+<div class="card">
+<button class="secondary" onclick="home()">← Все разделы</button>
+<h2 id="sectiontitle"></h2>
+<div id="newtopicarea"></div>
+<div id="topics"></div>
+</div>
+</div>
+<div id="topicview" class="hidden">
+<div class="card">
+<button class="secondary" onclick="backSection()">← Назад</button>
+<div id="topiccontent"></div>
+<div id="replyarea"></div>
+<div id="replies"></div>
+</div>
+</div>
+<div id="profileview" class="hidden">
+<div class="card">
+<h2>Мой профиль</h2>
+<label>Никнейм</label><input id="myname">
+<label>Ссылка на аватарку</label><input id="myavatar" placeholder="https://...">
+<label>О себе</label><textarea id="myabout"></textarea>
+<button onclick="saveProfile()">Сохранить профиль</button>
+<div id="profilemsg"></div>
+</div>
+</div>
+<div id="ownerview" class="hidden">
+<div class="card">
+<h2>Панель владельца</h2>
+<div class="notice">Управление пользователями доступно только аккаунту с ролью owner.</div>
+<button onclick="loadUsers()">Обновить список</button>
+<div id="users"></div>
+</div>
+</div>
+</section>
+</main>
+<footer>HEIRENT RUSSIA · ICE</footer>
+
+<script>
+const SUPABASE_URL="https://uoxfjheiijnosidyppfq.supabase.co";
+const SUPABASE_KEY="ВСТАВЬ_СВОЙ_PUBLISHABLE_KEY";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let user=null,profile=null,currentCategory=null,currentTopic=null;
+
+const cats=[
+["news","Новости и информация"],
+["tech","Технический раздел"],
+["ideas","Предложения"],
+["info","Информация для игроков"],
+["complaints","Жалобы на игроков"],
+["appeals","Обжалование наказания"],
+["admin_complaints","Жалобы на администрацию"],
+["organisations","Организации"],
+["applications","Заявления во фракции"],
+["rp","RP-раздел"]
+];
+const privateCats=["complaints","appeals","admin_complaints"];
+const el=id=>document.getElementById(id);
+function msg(id,s){el(id).textContent=s}
+function show(id){["auth","homeview","sectionview","topicview","profileview","ownerview"].forEach(x=>el(x).classList.add("hidden"));el(id).classList.remove("hidden")}
+function staff(){return profile&&["owner","admin","moderator"].includes(profile.role)}
+function owner(){return profile&&profile.role==="owner"}
+function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function date(s){return new Date(s).toLocaleString("ru-RU")}
+async function init(){
+ const {data:{session}}=await db.auth.getSession();
+ if(session){user=session.user;await loadProfile()}else show("auth");
+}
+async function loadProfile(){
+ const {data,error}=await db.from("profiles").select("*").eq("id",user.id).single();
+ if(error){show("auth");msg("authmsg","Не удалось загрузить профиль: "+error.message);return}
+ profile=data;
+ el("auth").classList.add("hidden");el("app").classList.remove("hidden");
+ el("welcome").innerHTML=`Добро пожаловать, <b style="color:${safe(profile.username_color)}">${safe(profile.username)}</b> · ${safe(profile.custom_title)} · ${safe(profile.role)}`;
+ home();
+}
+async function login(){
+ const {data,error}=await db.auth.signInWithPassword({email:el("email").value,password:el("password").value});
+ if(error)return msg("authmsg",error.message);
+ user=data.user;await loadProfile();
+}
+async function register(){
+ const email=el("email").value,password=el("password").value;
+ if(password.length<6)return msg("authmsg","Пароль должен содержать не менее 6 символов.");
+ const username=prompt("Придумай никнейм:");
+ if(!username)return;
+ const {data,error}=await db.auth.signUp({email,password,options:{data:{username}}});
+ if(error)return msg("authmsg",error.message);
+ if(data.session){user=data.user;await loadProfile()}
+ else msg("authmsg","Регистрация отправлена. Подтверди электронную почту, затем войди.");
+}
+async function logout(){await db.auth.signOut();location.reload()}
+function home(){
+ show("homeview");el("categories").innerHTML=cats.map(([id,name])=>
+ `<div class="category" onclick="openSection('${id}')"><b>${name}</b><span>›</span></div>`).join("");
+}
+async function openSection(id){
+ currentCategory=id;show("sectionview");
+ const name=cats.find(x=>x[0]===id)[1];el("sectiontitle").textContent=name;
+ el("newtopicarea").innerHTML=`<h3>Создать публикацию</h3>
+ <input id="newtitle" placeholder="Заголовок темы">
+ <textarea id="newbody" placeholder="Текст публикации"></textarea>
+ <button onclick="createTopic()">Опубликовать</button>`;
+ if(id==="info")el("newtopicarea").innerHTML+=`<div class="muted">В этом разделе ответы отключены.</div>`;
+ await loadTopics();
+}
+async function loadTopics(){
+ const {data,error}=await db.from("topics").select("id,title,body,created_at,author_id,profiles(username,username_color,custom_title)").eq("category",currentCategory).order("created_at",{ascending:false});
+ if(error){el("topics").textContent=error.message;return}
+ el("topics").innerHTML=data.map(t=>`<div class="topic" onclick="openTopic('${t.id}')">
+ <b>${safe(t.title)}</b><p>${safe(t.body.slice(0,140))}</p>
+ <small>${safe(t.profiles?.username||"Пользователь")} · ${date(t.created_at)}</small>
+ ${owner()?`<button class="danger" onclick="event.stopPropagation();deleteTopic('${t.id}')">Удалить</button>`:""}
+ </div>`).join("")||'<div class="notice">Пока публикаций нет. Создайте первую тему.</div>';
+}
+async function createTopic(){
+ const title=el("newtitle").value.trim(),body=el("newbody").value.trim();
+ if(!title||!body)return alert("Заполни заголовок и текст.");
+ const {error}=await db.from("topics").insert({author_id:user.id,category:currentCategory,title,body});
+ if(error)alert(error.message);else{el("newtitle").value="";el("newbody").value="";loadTopics()}
+}
+async function openTopic(id){
+ currentTopic=id;show("topicview");
+ const {data:t,error}=await db.from("topics").select("*,profiles(username,username_color,custom_title)").eq("id",id).single();
+ if(error){el("topiccontent").textContent=error.message;return}
+ el("topiccontent").innerHTML=`<h2>${safe(t.title)}</h2><div class="profileline"><b style="color:${safe(t.profiles?.username_color)}">${safe(t.profiles?.username)}</b><small>${safe(t.profiles?.custom_title)}</small></div><p>${safe(t.body)}</p><small>${date(t.created_at)}</small>`;
+ const canReply=t.category!=="info";
+ el("replyarea").innerHTML=canReply?`<h3>Ответить</h3><textarea id="replybody" placeholder="Ваш ответ"></textarea><button onclick="sendReply()">Отправить</button>`:'<div class="notice">Ответы в этом разделе запрещены.</div>';
+ const {data:r,error:re}=await db.from("replies").select("*,profiles(username,username_color)").eq("topic_id",id).order("created_at");
+ el("replies").innerHTML=re?re.message:r.map(x=>`<div class="topic"><b style="color:${safe(x.profiles?.username_color)}">${safe(x.profiles?.username)}</b><p>${safe(x.body)}</p><small>${date(x.created_at)}</small></div>`).join("");
+}
+async function sendReply(){
+ const body=el("replybody").value.trim();if(!body)return;
+ const {error}=await db.from("replies").insert({topic_id:currentTopic,author_id:user.id,body});
+ if(error)alert(error.message);else openTopic(currentTopic);
+}
+async function deleteTopic(id){
+ if(!confirm("Удалить эту тему?"))return;
+ const {error}=await db.from("topics").delete().eq("id",id);
+ if(error)alert(error.message);else loadTopics();
+}
+function backSection(){openSection(currentCategory)}
+async function showProfile(){
+ show("profileview");
+ el("myname").value=profile.username||"";
+ el("myavatar").value=profile.avatar_url||"";
+ el("myabout").value=profile.about||"";
+}
+async function saveProfile(){
+ const username=el("myname").value.trim();
+ if(!username)return msg("profilemsg","Никнейм не может быть пустым.");
+ const {error}=await db.from("profiles").update({username,avatar_url:el("myavatar").value.trim()||null,about:el("myabout").value}).eq("id",user.id);
+ if(error)msg("profilemsg",error.message);else{msg("profilemsg","Профиль сохранён.");await loadProfile()}
+}
+async function showOwner(){
+ show("ownerview");
+ if(!owner()){el("users").textContent="Доступ запрещён. Только владелец форума.";return}
+ loadUsers();
+}
+async function loadUsers(){
+ if(!owner())return;
+ const {data,error}=await db.from("profiles").select("id,username,role,username_color,custom_title,created_at").order("created_at");
+ if(error){el("users").textContent=error.message;return}
+ el("users").innerHTML=data.map(p=>`<div class="topic">
+ <b>${safe(p.username)}</b> · ${safe(p.role)}
+ <p><small>${p.id}</small></p>
+ <label>Роль</label><select id="role_${p.id}">
+ <option value="player">Игрок</option><option value="moderator">Модератор</option><option value="admin">Администратор</option><option value="owner">Владелец</option></select>
+ <label>Цвет ника</label><input id="color_${p.id}" type="color" value="${/^#[0-9a-fA-F]{6}$/.test(p.username_color)?p.username_color:"#eeeeee"}">
+ <label>Звание</label><input id="title_${p.id}" value="${safe(p.custom_title)}">
+ <button onclick="updateUser('${p.id}')">Сохранить права</button>
+ </div>`).join("");
+ data.forEach(p=>el("role_"+p.id).value=p.role);
+}
+async function updateUser(id){
+ const role=el("role_"+id).value,color=el("color_"+id).value,title=el("title_"+id).value;
+ const {error}=await db.rpc("owner_update_profile",{target_user_id:id,new_role:role,new_color:color,new_title:title});
+ if(error)alert(error.message);else{alert("Профиль обновлён.");loadUsers()}
+}
+init();
+</script>
+</body>
+</html>
+
