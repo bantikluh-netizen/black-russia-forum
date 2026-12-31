@@ -1,1 +1,282 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEIRENT RUSSIA — Форум</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17191e;color:#e8e8e8;font-family:Arial,sans-serif}
+header{background:#202329;padding:20px;text-align:center;border-bottom:3px solid #b83232}
+header h1{margin:0;color:#fff;font-size:25px}
+header p{color:#aaa;margin:7px 0 0}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px;background:#202329}
+button{background:#a52d32;color:white;border:0;padding:11px 16px;border-radius:5px;cursor:pointer}
+button:hover{background:#c33b40}
+main{max-width:950px;margin:20px auto;padding:12px}
+.panel,.section,.topic{background:#22262d;border:1px solid #343942;border-radius:7px;padding:16px;margin-bottom:13px}
+input,textarea,select{width:100%;padding:12px;margin:7px 0 12px;background:#17191e;border:1px solid #444;color:white;border-radius:5px}
+textarea{min-height:110px}
+h2{margin-top:0}
+.muted{color:#aaa;font-size:13px}
+.hidden{display:none}
+.section{border-left:4px solid #a52d32;cursor:pointer}
+.topic{cursor:pointer}
+#status{padding:12px;background:#292d35;border-radius:5px;margin:12px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>HEIRENT RUSSIA</h1>
+<p>Игровой форум • Сервер №1 ICE</p>
+</header>
+
+<nav>
+<button onclick="show('home')">Главная</button>
+<button onclick="show('auth')">Войти / Регистрация</button>
+<button onclick="show('profile')">Профиль</button>
+<button onclick="logout()">Выйти</button>
+</nav>
+
+<main>
+<div id="status">Подключение к форуму...</div>
+
+<section id="home">
+<div class="panel">
+<h2>Форум HEIRENT RUSSIA</h2>
+<p class="muted">Общение игроков, новости и обсуждения.</p>
+</div>
+<div id="sections"></div>
+</section>
+
+<section id="auth" class="hidden">
+<div class="panel">
+<h2>Регистрация</h2>
+<p class="muted">Укажи игровой ник и почту. На почту придёт ссылка подтверждения.</p>
+<input id="regname" placeholder="Игровой ник">
+<input id="regemail" type="email" placeholder="Электронная почта">
+<input id="regpass" type="password" placeholder="Пароль (не менее 6 символов)">
+<button onclick="register()">Зарегистрироваться</button>
+<hr>
+<h2>Вход</h2>
+<input id="loginemail" type="email" placeholder="Электронная почта">
+<input id="loginpass" type="password" placeholder="Пароль">
+<button onclick="login()">Войти</button>
+</div>
+</section>
+
+<section id="profile" class="hidden">
+<div class="panel">
+<h2>Мой профиль</h2>
+<div id="profileinfo">Войдите в аккаунт.</div>
+</div>
+</section>
+
+<section id="topics" class="hidden">
+<div class="panel">
+<h2 id="categorytitle">Раздел</h2>
+<div id="newtopic" class="hidden">
+<input id="topictitle" placeholder="Название темы">
+<textarea id="topiccontent" placeholder="Текст публикации"></textarea>
+<button onclick="createTopic()">Опубликовать</button>
+</div>
+<div id="topiclist"></div>
+</div>
+</section>
+
+<section id="topicview" class="hidden">
+<div class="panel">
+<button onclick="backToTopics()">Назад</button>
+<h2 id="viewtitle"></h2>
+<div id="viewcontent"></div>
+<hr>
+<h3>Ответы</h3>
+<div id="replies"></div>
+<div id="replyform" class="hidden">
+<textarea id="replytext" placeholder="Написать ответ"></textarea>
+<button onclick="sendReply()">Ответить</button>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL="https://uoxfjheiijnosidyppfq.supabase.co";
+const SUPABASE_KEY="sb_publishable_2ZjOoV3ku6XrdWxKUtYZIQ_y5wgnR1J";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let user=null, profile=null, currentCategory="", currentTopic=null;
+
+const categories=[
+["Новости и информация","news"],
+["Технический раздел","tech"],
+["Предложения","ideas"],
+["Информация для игроков","info"],
+["Жалобы на игроков","complaints"],
+["Обжалование наказания","appeals"],
+["Жалобы на администрацию","admin_complaints"],
+["Организации","organisations"],
+["Заявления во фракции","applications"],
+["RP-раздел","rp"]
+];
+
+function message(t){
+ document.getElementById("status").textContent=t;
+}
+function show(id){
+ ["home","auth","profile","topics","topicview"].forEach(x=>
+ document.getElementById(x).classList.add("hidden"));
+ document.getElementById(id).classList.remove("hidden");
+}
+function renderSections(){
+ document.getElementById("sections").innerHTML=categories.map(c=>
+ `<div class="section" onclick="openCategory('${c[1]}','${c[0]}')">
+ <b>${c[0]}</b><div class="muted">Открыть раздел →</div></div>`
+ ).join("");
+}
+async function ensureProfile(){
+ if(!user)return;
+ let {data,error}=await db.from("profiles").select("*").eq("id",user.id).maybeSingle();
+ if(error){message("Ошибка загрузки профиля: "+error.message);return;}
+ if(!data){
+  const username=user.user_metadata?.username||user.email.split("@")[0];
+  const result=await db.from("profiles").insert({
+   id:user.id,username:username
+  }).select().single();
+  if(result.error){message("Аккаунт подтверждён, но профиль не создан: "+result.error.message);return;}
+  data=result.data;
+ }
+ profile=data;
+ document.getElementById("profileinfo").innerHTML=
+ `<b>Ник:</b> ${escapeHTML(profile.username||"Игрок")}<br>
+ <b>Роль:</b> ${escapeHTML(profile.role||"Пользователь")}<br>
+ <span class="muted">${escapeHTML(user.email||"")}</span>`;
+}
+function escapeHTML(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+async function register(){
+ const username=document.getElementById("regname").value.trim();
+ const email=document.getElementById("regemail").value.trim();
+ const password=document.getElementById("regpass").value;
+ if(!username||!email||password.length<6){
+  message("Заполни ник, почту и пароль (минимум 6 символов).");return;
+ }
+ message("Отправляем письмо...");
+ const {error}=await db.auth.signUp({
+  email,password,
+  options:{
+   data:{username},
+   emailRedirectTo:location.origin+"/"
+  }
+ });
+ if(error){message("Ошибка регистрации: "+error.message);return;}
+ message("Письмо отправлено, если адрес принят почтовым сервисом. Открой почту и нажми ссылку подтверждения. Затем вернись на форум и войди.");
+}
+async function login(){
+ const email=document.getElementById("loginemail").value.trim();
+ const password=document.getElementById("loginpass").value;
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error){message("Ошибка входа: "+error.message);return;}
+ await loadUser();
+ show("profile");
+ message("Вход выполнен.");
+}
+async function logout(){
+ await db.auth.signOut();
+ user=null;profile=null;
+ document.getElementById("profileinfo").textContent="Войдите в аккаунт.";
+ message("Вы вышли из аккаунта.");
+ show("home");
+}
+async function loadUser(){
+ const {data}=await db.auth.getUser();
+ user=data.user;
+ if(user)await ensureProfile();
+}
+async function openCategory(id,title){
+ currentCategory=id;
+ document.getElementById("categorytitle").textContent=title;
+ show("topics");
+ document.getElementById("newtopic").classList.toggle("hidden",!user||id==="info");
+ await loadTopics();
+}
+async function loadTopics(){
+ const {data,error}=await db.from("topics").select("*")
+ .eq("category",currentCategory).order("created_at",{ascending:false});
+ if(error){document.getElementById("topiclist").textContent="Не удалось загрузить темы: "+error.message;return;}
+ document.getElementById("topiclist").innerHTML=(data||[]).map(t=>
+ `<div class="topic" onclick="openTopic('${t.id}')">
+ <b>${escapeHTML(t.title)}</b>
+ <div class="muted">${escapeHTML(t.content||"")}</div></div>`
+ ).join("")||"<p class='muted'>Пока нет публикаций.</p>";
+}
+async function createTopic(){
+ if(!user){message("Сначала войди в аккаунт.");return;}
+ const title=document.getElementById("topictitle").value.trim();
+ const content=document.getElementById("topiccontent").value.trim();
+ if(!title||!content){message("Заполни название и текст.");return;}
+ const {error}=await db.from("topics").insert({
+  user_id:user.id,category:currentCategory,title,content
+ });
+ if(error){message("Не удалось опубликовать: "+error.message);return;}
+ document.getElementById("topictitle").value="";
+ document.getElementById("topiccontent").value="";
+ message("Публикация создана.");
+ await loadTopics();
+}
+async function openTopic(id){
+ const {data,error}=await db.from("topics").select("*").eq("id",id).single();
+ if(error){message("Не удалось открыть тему: "+error.message);return;}
+ currentTopic=data;
+ document.getElementById("viewtitle").textContent=data.title;
+ document.getElementById("viewcontent").textContent=data.content;
+ document.getElementById("replyform").classList.toggle("hidden",!user||currentCategory==="info");
+ show("topicview");
+ await loadReplies();
+}
+async function loadReplies(){
+ const {data,error}=await db.from("replies").select("*")
+ .eq("topic_id",currentTopic.id).order("created_at",{ascending:true});
+ if(error){document.getElementById("replies").textContent="Ошибка загрузки ответов.";return;}
+ document.getElementById("replies").innerHTML=(data||[]).map(r=>
+ `<div class="topic">${escapeHTML(r.content)}</div>`
+ ).join("")||"<p class='muted'>Ответов пока нет.</p>";
+}
+async function sendReply(){
+ const content=document.getElementById("replytext").value.trim();
+ if(!content||!user)return;
+ const {error}=await db.from("replies").insert({
+  topic_id:currentTopic.id,user_id:user.id,content
+ });
+ if(error){message("Не удалось отправить ответ: "+error.message);return;}
+ document.getElementById("replytext").value="";
+ await loadReplies();
+}
+function backToTopics(){show("topics");}
+async function init(){
+ renderSections();
+ if(SUPABASE_KEY==="ВСТАВЬ_СВОЙ_PUBLISHABLE_KEY"){
+  message("Вставь свой Publishable Key в код.");
+  return;
+ }
+ const {error}=await db.auth.getSession();
+ if(error){message("Ошибка подключения: "+error.message);return;}
+ await loadUser();
+ db.auth.onAuthStateChange(async(event,session)=>{
+  if(session?.user){
+   user=session.user;
+   setTimeout(()=>ensureProfile(),0);
+   message("Почта подтверждена. Ты вошёл в аккаунт.");
+  }
+ });
+ message(user?"Ты вошёл на форум.":"Форум загружен. Войди или зарегистрируйся.");
+}
+init();
+</script>
+</body>
+</html>
+
