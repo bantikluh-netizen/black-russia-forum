@@ -1,1 +1,262 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HEIRENT RUSSIA — Форум</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17191e;color:#eee;font-family:Arial,sans-serif}
+header{background:#202329;border-bottom:3px solid #d83b43;padding:18px}
+.wrap{max-width:1050px;margin:auto;padding:15px}
+.logo{font-size:24px;font-weight:bold}
+.logo span{color:#e34b52}
+nav,.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{background:#d83b43;color:white;border:0;padding:11px 15px;border-radius:5px;font-weight:bold;cursor:pointer}
+button.gray{background:#383d46}
+.panel{background:#202329;border:1px solid #343943;border-radius:7px;padding:17px;margin:14px 0}
+input,textarea,select{width:100%;padding:12px;margin:7px 0 12px;background:#17191e;color:white;border:1px solid #454b56;border-radius:5px}
+textarea{min-height:120px}
+.item{background:#292d35;padding:15px;margin:10px 0;border-left:3px solid #d83b43;border-radius:4px}
+.item h3{margin-top:0}
+.muted{color:#aeb2ba}
+.hidden{display:none}
+.category{padding:15px;background:#292d35;border-radius:5px;border-left:3px solid #d83b43;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="logo">HEIRENT <span>RUSSIA</span></div>
+<div class="muted">Форум сервера №1 ICE</div>
+<nav>
+<button class="gray" onclick="home()">Главная</button>
+<button class="gray" onclick="authPage()">Аккаунт</button>
+<button class="gray" onclick="myTopics()">Мои темы</button>
+<button class="gray" onclick="logout()">Выйти</button>
+</nav>
+</div>
+</header>
+
+<main class="wrap">
+<div class="panel" id="status">Подключение...</div>
+
+<section id="homePage">
+<div class="panel">
+<h2>Добро пожаловать на форум</h2>
+<p class="muted">Общение игроков HEIRENT RUSSIA.</p>
+</div>
+<div class="panel">
+<h2>Разделы форума</h2>
+<div class="grid" id="categories"></div>
+</div>
+</section>
+
+<section id="authPage" class="panel hidden">
+<h2>Регистрация</h2>
+<input id="regName" placeholder="Игровой ник">
+<input id="regEmail" type="email" placeholder="Электронная почта">
+<input id="regPass" type="password" placeholder="Пароль от 6 символов">
+<button onclick="register()">Зарегистрироваться</button>
+<hr>
+<h2>Вход</h2>
+<input id="email" type="email" placeholder="Электронная почта">
+<input id="pass" type="password" placeholder="Пароль">
+<button onclick="login()">Войти</button>
+</section>
+
+<section id="topicsPage" class="hidden">
+<div class="panel">
+<button class="gray" onclick="home()">← Главная</button>
+<h2 id="categoryTitle"></h2>
+<div id="createBox" class="hidden">
+<h3>Новая тема</h3>
+<input id="newTitle" placeholder="Название темы">
+<textarea id="newBody" placeholder="Текст публикации"></textarea>
+<button onclick="createTopic()">Опубликовать</button>
+</div>
+</div>
+<div class="panel">
+<h2>Темы раздела</h2>
+<div id="topicList">Загрузка...</div>
+</div>
+</section>
+
+<section id="openPage" class="panel hidden">
+<button class="gray" onclick="backTopics()">← Назад</button>
+<div id="topicContent"></div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL="https://uoxfjheiijnosidyppfq.supabase.co";
+const SUPABASE_KEY="ВСТАВЬ_СВОЙ_PUBLISHABLE_KEY";
+
+let db,user=null,currentCategory="",currentTopic=null;
+
+const sections=[
+["Новости и информация","news"],
+["Технический раздел","tech"],
+["Предложения","ideas"],
+["Информация для игроков","info"],
+["Жалобы на игроков","complaints"],
+["Обжалование наказания","appeals"],
+["Жалобы на администрацию","admin_complaints"],
+["Организации","organisations"],
+["Заявления во фракции","applications"],
+["RP-раздел","rp"]
+];
+
+const $=id=>document.getElementById(id);
+function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function status(s){$("status").textContent=s}
+
+function hide(){
+["homePage","authPage","topicsPage","openPage"].forEach(id=>$(id).classList.add("hidden"));
+}
+function home(){hide();$("homePage").classList.remove("hidden")}
+function authPage(){hide();$("authPage").classList.remove("hidden")}
+function backTopics(){openCategory(currentCategory)}
+
+function drawCategories(){
+$("categories").innerHTML=sections.map(([name,id])=>
+`<div class="category" onclick="openCategory('${id}')"><b>${name}</b><p class="muted">Открыть раздел →</p></div>`
+).join("");
+}
+
+async function init(){
+drawCategories();
+if(!window.supabase){status("Не загрузилась библиотека Supabase.");return}
+if(SUPABASE_KEY.includes("ВСТАВЬ_")){status("sb_publishable_2ZjOoV3ku6XrdWxKUtYZIQ_y5wgnR1J");return}
+try{
+db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const {data,error}=await db.auth.getSession();
+if(error)throw error;
+user=data.session?.user||null;
+status(user?"Вы вошли в аккаунт.":"Подключено. Войдите или зарегистрируйтесь.");
+}catch(e){status("Ошибка подключения: "+e.message)}
+}
+
+async function register(){
+const username=$("regName").value.trim();
+const email=$("regEmail").value.trim();
+const password=$("regPass").value;
+if(!username||!email||password.length<6)return alert("Заполни поля. Пароль — минимум 6 символов.");
+const {error}=await db.auth.signUp({
+email,password,
+options:{data:{username}}
+});
+if(error)return alert(error.message);
+alert("Регистрация отправлена. Если требуется подтверждение почты, проверь почту.");
+}
+
+async function login(){
+const {data,error}=await db.auth.signInWithPassword({
+email:$("email").value.trim(),
+password:$("pass").value
+});
+if(error)return alert(error.message);
+user=data.user;
+status("Вход выполнен.");
+home();
+}
+
+async function logout(){
+if(!db)return;
+const {error}=await db.auth.signOut();
+if(error)return alert(error.message);
+user=null;
+status("Вы вышли из аккаунта.");
+home();
+}
+
+async function openCategory(id){
+currentCategory=id;
+hide();
+$("topicsPage").classList.remove("hidden");
+$("categoryTitle").textContent=sections.find(x=>x[1]===id)?.[0]||"Раздел";
+$("createBox").classList.toggle("hidden",!user||id==="info");
+await loadTopics();
+}
+
+async function loadTopics(){
+$("topicList").textContent="Загрузка...";
+const {data,error}=await db.from("topics")
+.select("id,author_id,category,title,body,created_at")
+.eq("category",currentCategory)
+.order("created_at",{ascending:false});
+
+if(error){$("topicList").textContent="Ошибка загрузки: "+error.message;return}
+if(!data.length){$("topicList").textContent="Тем пока нет.";return}
+
+$("topicList").innerHTML=data.map(t=>`
+<div class="item">
+<h3>${safe(t.title)}</h3>
+<p>${safe((t.body||"").slice(0,180))}</p>
+<small class="muted">${safe(t.created_at||"")}</small><br><br>
+<button onclick="openTopic('${t.id}')">Открыть тему</button>
+</div>`).join("");
+}
+
+async function createTopic(){
+if(!user)return alert("Сначала войди в аккаунт.");
+const title=$("newTitle").value.trim();
+const body=$("newBody").value.trim();
+if(!title||!body)return alert("Заполни название и текст.");
+
+const {error}=await db.from("topics").insert({
+author_id:user.id,
+category:currentCategory,
+title:title,
+body:body
+});
+
+if(error){alert("Ошибка публикации: "+error.message);return}
+$("newTitle").value="";
+$("newBody").value="";
+alert("Тема опубликована!");
+await loadTopics();
+}
+
+async function openTopic(id){
+currentTopic=id;
+hide();
+$("openPage").classList.remove("hidden");
+$("topicContent").textContent="Загрузка...";
+const {data,error}=await db.from("topics")
+.select("id,author_id,category,title,body,created_at")
+.eq("id",id).single();
+
+if(error){$("topicContent").textContent="Ошибка: "+error.message;return}
+$("topicContent").innerHTML=`
+<h2>${safe(data.title)}</h2>
+<p>${safe(data.body)}</p>
+<p class="muted">${safe(data.created_at||"")}</p>`;
+}
+
+async function myTopics(){
+if(!user)return alert("Сначала войди в аккаунт.");
+hide();
+$("topicsPage").classList.remove("hidden");
+$("categoryTitle").textContent="Мои темы";
+$("createBox").classList.add("hidden");
+$("topicList").textContent="Загрузка...";
+const {data,error}=await db.from("topics")
+.select("id,author_id,category,title,body,created_at")
+.eq("author_id",user.id)
+.order("created_at",{ascending:false});
+if(error){$("topicList").textContent="Ошибка: "+error.message;return}
+$("topicList").innerHTML=data.length?data.map(t=>`
+<div class="item"><h3>${safe(t.title)}</h3>
+<p>${safe((t.body||"").slice(0,150))}</p>
+<button onclick="openTopic('${t.id}')">Открыть тему</button></div>`).join(""):"У тебя пока нет тем.";
+}
+
+init();
+</script>
+</body>
+</html>
+
