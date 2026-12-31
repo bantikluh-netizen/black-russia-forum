@@ -1,1 +1,268 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEIRENT RUSSIA — Форум</title>
+<style>
+:root{--bg:#17191e;--panel:#202329;--panel2:#292d35;--line:#373c46;--red:#d63d45;--text:#e9eaf0;--muted:#a2a8b3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
+a{color:#f0787e;text-decoration:none}
+header{background:#202329;border-bottom:3px solid var(--red)}
+.wrap{max-width:1150px;margin:auto;padding:15px}
+.logo{font-size:27px;font-weight:900;letter-spacing:1px}
+.logo span{color:var(--red)}
+.sub{color:var(--muted);margin-top:6px}
+nav{background:#292d35;border-top:1px solid #393e48}
+nav .wrap{display:flex;gap:8px;flex-wrap:wrap}
+button{background:var(--red);color:white;border:0;border-radius:4px;padding:11px 15px;font-weight:bold;cursor:pointer}
+button.secondary{background:#393e48}
+main{max-width:1150px;margin:20px auto;padding:0 12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:5px;margin-bottom:15px}
+.panel-title{padding:15px;border-bottom:1px solid var(--line);font-weight:bold;font-size:17px}
+.panel-body{padding:15px}
+.hero{background:linear-gradient(120deg,#292d35,#202329);padding:22px;border-left:4px solid var(--red);margin-bottom:15px}
+.hero h2{margin:0 0 8px}
+.muted{color:var(--muted);font-size:13px}
+.category{display:grid;grid-template-columns:55px 1fr auto;gap:14px;align-items:center;padding:17px;border-bottom:1px solid var(--line)}
+.category:last-child{border-bottom:0}
+.category:hover{background:#292d35}
+.cat-icon{width:48px;height:48px;background:#343944;border-radius:6px;display:grid;place-items:center;font-size:23px}
+.cat-name{font-weight:bold;font-size:15px;margin-bottom:6px}
+.cat-count{text-align:right;color:var(--muted);font-size:12px}
+.topic{padding:15px;background:#292d35;border-bottom:1px solid #3a3f49}
+.topic-title{font-weight:bold;font-size:15px;margin-bottom:7px}
+input,textarea,select{width:100%;background:#17191e;border:1px solid #444a55;border-radius:4px;padding:12px;color:white;margin:7px 0 13px}
+textarea{min-height:120px}
+label{color:#c5c9d1}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.hidden{display:none!important}
+#message{color:#ff8585;padding:8px}
+footer{text-align:center;color:var(--muted);padding:25px}
+@media(max-width:600px){.category{grid-template-columns:42px 1fr}.cat-icon{width:40px;height:40px}.cat-count{display:none}.logo{font-size:23px}}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="logo">HEIRENT <span>RUSSIA</span></div>
+<div class="sub">Игровой форум · Сервер №1 ICE</div>
+</div>
+<nav><div class="wrap">
+<button onclick="home()">Главная</button>
+<button class="secondary" onclick="profile()">Профиль</button>
+<button class="secondary" onclick="members()">Участники</button>
+<button class="secondary" onclick="owner()">Администрирование</button>
+<button class="secondary" onclick="logout()">Выйти</button>
+</div></nav>
+</header>
+<main>
+<div id="message"></div>
+<section id="auth" class="panel">
+<div class="panel-title">Авторизация</div>
+<div class="panel-body">
+<label>Электронная почта</label>
+<input id="email" type="email" placeholder="Почта">
+<label>Пароль</label>
+<input id="password" type="password" placeholder="Пароль">
+<div class="row">
+<button onclick="login()">Войти</button>
+<button class="secondary" onclick="register()">Регистрация</button>
+</div>
+</div>
+</section>
+<section id="home" class="hidden">
+<div class="hero">
+<h2>Форум HEIRENT RUSSIA</h2>
+<div class="muted">Добро пожаловать на форум сервера №1 ICE.</div>
+</div>
+<div class="panel">
+<div class="panel-title">Форум</div>
+<div id="categories"></div>
+</div>
+<div class="panel">
+<div class="panel-title" id="topicHeading">Последние темы</div>
+<div class="panel-body" id="createBox">
+<input id="topicTitle" placeholder="Название темы">
+<textarea id="topicBody" placeholder="Содержание публикации"></textarea>
+<button onclick="createTopic()">Создать тему</button>
+</div>
+<div id="topics"></div>
+</div>
+</section>
+<section id="profile" class="panel hidden">
+<div class="panel-title">Мой профиль</div>
+<div class="panel-body" id="profileInfo"></div>
+</section>
+<section id="members" class="panel hidden">
+<div class="panel-title">Участники форума</div>
+<div class="panel-body" id="memberList"></div>
+</section>
+<section id="owner" class="panel hidden">
+<div class="panel-title">Панель администрирования</div>
+<div class="panel-body">
+<button onclick="loadMembers()">Обновить участников</button>
+<div id="ownerList"></div>
+</div>
+</section>
+</main>
+<footer>HEIRENT RUSSIA © 2026 · Сервер №1 ICE</footer>
+<script>
+const SUPABASE_URL="https://uoxfjheiijnosidyppfq.supabase.co";
+const SUPABASE_KEY="sb_publishable_2ZjOoV3ku6XrdWxKUtYZIQ_y5wgnR1J";
+let db=null,me=null,currentCategory="";
+const categories=[
+["📢","Новости и информация","news"],
+["🔧","Технический раздел","tech"],
+["💡","Предложения","ideas"],
+["📘","Информация для игроков","info"],
+["⚠️","Жалобы на игроков","complaints"],
+["⚖️","Обжалование наказания","appeals"],
+["🛡️","Жалобы на администрацию","admin_complaints"],
+["🏢","Организации","organisations"],
+["📝","Заявления во фракции","applications"],
+["🎭","RP-раздел","rp"]
+];
+function say(s){document.getElementById("message").textContent=s}
+function show(id){
+["auth","home","profile","members","owner"].forEach(x=>document.getElementById(x).classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+}
+function renderCategories(){
+document.getElementById("categories").innerHTML=categories.map(c=>`
+<div class="category" onclick="openCategory('${c[2]}')">
+<div class="cat-icon">${c[0]}</div>
+<div><div class="cat-name">${c[1]}</div><div class="muted">Открыть раздел и просмотреть публикации</div></div>
+<div class="cat-count">Раздел →</div>
+</div>`).join("");
+}
+async function init(){
+if(!window.supabase){say("Не удалось загрузить Supabase.");return}
+if(SUPABASE_KEY.includes("ВСТАВЬ")){say("Сначала вставь Publishable key в код.");return}
+db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const {data}=await db.auth.getUser();me=data.user;
+if(me){show("home");renderCategories();openCategory("")}else show("auth");
+}
+async function register(){
+let email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
+if(!email||password.length<6)return say("Введите почту и пароль от 6 символов.");
+let {error}=await db.auth.signUp({email,password});
+say(error?error.message:"Регистрация отправлена. Проверь почту, если требуется подтверждение.");
+}
+async function login(){
+let email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
+let {error}=await db.auth.signInWithPassword({email,password});
+if(error)return say(error.message);
+let {data}=await db.auth.getUser();me=data.user;
+show("home");renderCategories();openCategory("");say("Вы вошли.");
+}
+async function logout(){await db.auth.signOut();me=null;show("auth");say("Вы вышли.")}
+function home(){if(!me)return show("auth");show("home");renderCategories();openCategory("")}
+async function openCategory(id){
+currentCategory=id;
+let cat=categories.find(c=>c[2]===id);
+document.getElementById("topicHeading").textContent=cat?cat[1]:"Последние темы";
+document.getElementById("createBox").classList.toggle("hidden",!id);
+await loadTopics();
+}
+async function loadTopics(){
+let box=document.getElementById("topics");box.textContent="Загрузка...";
+let q=db.from("topics").select("id,title,body,category,author_id,created_at").order("created_at",{ascending:false}).limit(60);
+if(currentCategory)q=q.eq("category",currentCategory);
+let {data,error}=await q;
+if(error){box.textContent=error.message;return}
+if(!data.length){box.textContent="Пока нет публикаций.";return}
+box.innerHTML="";
+for(let t of data){
+let div=document.createElement("div");div.className="topic";
+let title=document.createElement("div");title.className="topic-title";title.textContent=t.title;
+let body=document.createElement("p");body.textContent=t.body;
+let meta=document.createElement("div");meta.className="muted";meta.textContent=new Date(t.created_at).toLocaleString("ru-RU");
+let btn=document.createElement("button");btn.className="secondary";btn.textContent="Открыть тему";btn.onclick=()=>openTopic(t.id);
+div.append(title,body,meta,btn);box.append(div);
+}
+}
+async function createTopic(){
+let title=document.getElementById("topicTitle").value.trim(),body=document.getElementById("topicBody").value.trim();
+if(!title||!body)return say("Заполни название и текст.");
+let {error}=await db.from("topics").insert({title,body,category:currentCategory,author_id:me.id});
+if(error)return say(error.message);
+document.getElementById("topicTitle").value="";document.getElementById("topicBody").value="";
+say("Тема опубликована.");loadTopics();
+}
+async function openTopic(id){
+let {data:t,error}=await db.from("topics").select("*").eq("id",id).single();
+if(error)return say(error.message);
+let {data:r}=await db.from("replies").select("*").eq("topic_id",id).order("created_at");
+let box=document.getElementById("topics");box.innerHTML="";
+let title=document.createElement("h2");title.textContent=t.title;
+let body=document.createElement("p");body.textContent=t.body;
+box.append(title,body);
+(r||[]).forEach(x=>{let p=document.createElement("div");p.className="topic";p.textContent=x.body;box.append(p)});
+if(t.category!=="info"){
+let area=document.createElement("textarea");area.id="replyText";area.placeholder="Ваш ответ";box.append(area);
+let btn=document.createElement("button");btn.textContent="Ответить";btn.onclick=()=>sendReply(id);box.append(btn);
+}
+let back=document.createElement("button");back.className="secondary";back.textContent="Назад";back.onclick=()=>loadTopics();box.append(back);
+}
+async function sendReply(id){
+let body=document.getElementById("replyText").value.trim();if(!body)return;
+let {error}=await db.from("replies").insert({topic_id:id,body,author_id:me.id});
+if(error)return say(error.message);openTopic(id);
+}
+async function profile(){
+if(!me)return show("auth");show("profile");
+let {data,error}=await db.from("profiles").select("*").eq("id",me.id).single();
+document.getElementById("profileInfo").textContent=error?error.message:
+"Ник: "+data.username+" · Роль: "+data.role+" · Почта: "+me.email;
+}
+async function members(){
+if(!me)return show("auth");show("members");loadMemberList();
+}
+async function loadMemberList(){
+let box=document.getElementById("memberList");box.textContent="Загрузка...";
+let {data,error}=await db.from("profiles").select("username,role,username_color,custom_title");
+if(error){box.textContent=error.message;return}
+box.innerHTML="";
+data.forEach(u=>{let p=document.createElement("div");p.className="topic";
+let name=document.createElement("strong");name.textContent=u.username;
+name.style.color=u.username_color||"white";
+let role=document.createElement("div");role.className="muted";role.textContent=u.custom_title||u.role;
+p.append(name,role);box.append(p)});
+}
+async function owner(){
+if(!me)return show("auth");
+let role=await getRole();if(role!=="owner"){say("Нет доступа.");return home()}
+show("owner");loadMembers();
+}
+async function getRole(){
+let {data}=await db.from("profiles").select("role").eq("id",me.id).single();
+return data?.role||"player";
+}
+async function loadMembers(){
+let box=document.getElementById("ownerList");box.textContent="Загрузка...";
+let {data,error}=await db.from("profiles").select("id,username,role,username_color,custom_title");
+if(error){box.textContent=error.message;return}
+box.innerHTML="";
+data.forEach(u=>{
+let div=document.createElement("div");div.className="topic";
+let name=document.createElement("strong");name.textContent=u.username+" — "+u.role;
+let role=document.createElement("select");
+["player","moderator","admin","owner"].forEach(r=>{let o=document.createElement("option");o.value=r;o.textContent=r;o.selected=u.role===r;role.append(o)});
+let color=document.createElement("input");color.placeholder="Цвет ника";color.value=u.username_color||"";
+let title=document.createElement("input");title.placeholder="Звание";title.value=u.custom_title||"";
+let save=document.createElement("button");save.textContent="Сохранить";
+save.onclick=async()=>{
+let {error}=await db.rpc("owner_update_profile",{target_user_id:u.id,new_role:role.value,new_color:color.value||null,new_title:title.value||null});
+say(error?error.message:"Изменения сохранены.");loadMembers();
+};
+div.append(name,role,color,title,save);box.append(div);
+});
+}
+init();
+</script>
+</body>
+</html>
+
